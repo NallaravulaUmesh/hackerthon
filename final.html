@@ -1,280 +1,203 @@
-import React, { useState, useRef } from "react";
+import React, { useState } from 'react';
 
-/**
- * CompanyReportBuilder.jsx
- * Single-file React component (TailwindCSS + shadcn/ui style) that lets a user
- * create a structured company report following the user's provided template.
- *
- * Features:
- * - Editable sections matching the provided 11-point report template
- * - Quick-fill demo data and AI-generate placeholder for section content
- * - Inline preview and printable/exportable report (PDF via html2canvas + jsPDF)
- * - Simple revenue/profit chart (recharts)
- * - Save / load JSON for handoff
- *
- * Usage:
- * - Drop this into a React app (Vite/Create-React-App).
- * - Ensure TailwindCSS is configured for styling.
- * - Install dependencies if you want PDF export and charts:
- *    npm install html2canvas jspdf recharts
- *
- * Notes:
- * - This is intentionally self-contained. In production you'd replace the
- *   `simulateAI` function with a call to an AI/content service and secure it.
- */
+// ChatPrepReportApp
+// Single-file React component designed to be dropped into a Next.js / Vercel project
+// - Tailwind CSS used for styling (no import here; ensure your project has Tailwind configured)
+// - Exports report as Markdown (.md) for easy download and printing
+// - Sections follow user's provided report outline
+// - Includes templates, sample auto-fill, preview, and download
+//
+// Deployment notes:
+// 1) Create a Next.js app (e.g. `npx create-next-app@latest my-app`)
+// 2) Install and configure Tailwind CSS (official docs)
+// 3) Put this file at `components/ChatPrepReportApp.jsx` and import into a page (e.g. pages/index.jsx)
+// 4) `vercel deploy` or push to a GitHub repo connected to Vercel
 
-// Optional component library imports (uncomment if available in your app):
-// import { Card, CardContent } from "@/components/ui/card";
-// import { Button } from "@/components/ui/button";
-// import { Save, Download } from "lucide-react";
-
-import { LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer } from "recharts";
-
-export default function CompanyReportBuilder() {
-  const templateSections = [
-    { id: "intro", title: "Introduction" },
-    { id: "profile", title: "Company profile" },
-    { id: "industry", title: "Industry background" },
-    { id: "products", title: "Products in industry" },
-    { id: "org", title: "Organizational structure" },
-    { id: "finance", title: "Financial performance" },
-    { id: "strategy", title: "Business strategy" },
-    { id: "awards", title: "Achievements & awards" },
-    { id: "csr", title: "Corporate social responsibility (CSR)" },
-    { id: "challenges", title: "Challenges and opportunities" },
-    { id: "conclusion", title: "Conclusion" },
+export default function ChatPrepReportApp() {
+  const initialSections = [
+    { key: 'intro', title: 'Introduction', content: '' },
+    { key: 'company_profile', title: 'Company Profile', content: '' },
+    { key: 'industry_background', title: 'Industry Background', content: '' },
+    { key: 'products_in_industry', title: 'Products & Services', content: '' },
+    { key: 'org_structure', title: 'Organizational Structure', content: '' },
+    { key: 'financial_performance', title: 'Financial Performance', content: '' },
+    { key: 'business_strategy', title: 'Business Strategy', content: '' },
+    { key: 'achievements', title: 'Achievements & Awards', content: '' },
+    { key: 'csr', title: 'Corporate Social Responsibility (CSR)', content: '' },
+    { key: 'challenges', title: 'Challenges & Opportunities', content: '' },
+    { key: 'conclusion', title: 'Conclusion', content: '' }
   ];
 
-  const [companyName, setCompanyName] = useState("");
-  const [logo, setLogo] = useState(null);
-  const [sections, setSections] = useState(() => {
-    const s = {};
-    templateSections.forEach((t) => (s[t.id] = ""));
-    return s;
-  });
+  const [sections, setSections] = useState(initialSections);
+  const [companyName, setCompanyName] = useState('Acme Corp');
+  const [foundingYear, setFoundingYear] = useState('2010');
+  const [founders, setFounders] = useState('Jane Doe, John Smith');
+  const [autoFilled, setAutoFilled] = useState(false);
+  const [title, setTitle] = useState('Company Report - Acme Corp');
+  const [showPreview, setShowPreview] = useState(true);
 
-  const [financials, setFinancials] = useState([
-    { year: 2021, revenue: 3.2, profit: 0.4 },
-    { year: 2022, revenue: 4.1, profit: 0.6 },
-    { year: 2023, revenue: 5.0, profit: 0.8 },
-    { year: 2024, revenue: 6.3, profit: 1.1 },
-  ]);
-
-  const reportRef = useRef();
-
-  function handleSectionChange(id, value) {
-    setSections((prev) => ({ ...prev, [id]: value }));
+  function updateSection(index, value) {
+    const copy = [...sections];
+    copy[index] = { ...copy[index], content: value };
+    setSections(copy);
   }
 
-  function handleLogoUpload(e) {
-    const file = e.target.files[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = (ev) => setLogo(ev.target.result);
-    reader.readAsDataURL(file);
-  }
-
-  // A placeholder that simulates AI-generated content for a section.
-  // Replace with a real AI call (server-side) in production.
-  async function simulateAI(sectionId) {
-    const prompts = {
-      intro: `Overview of ${companyName || "the company"} and purpose of the report.`,
-      profile: `Name, founding year, founder(s), vision, mission and core values.`,
-      industry: `Market overview, competitors and position in industry.`,
-      products: `Product portfolio, services offered and innovations.`,
-      org: `Management team, departments/divisions and workforce strength.`,
-      finance: `Revenue, profit trends and key financial ratios.`,
-      strategy: `Marketing and sales strategy, expansion plans, customer engagement.`,
-      awards: `Milestones and recognitions.`,
-      csr: `Social initiatives and sustainability efforts.`,
-      challenges: `Current challenges and future prospects.`,
-      conclusion: `Summary of findings and recommendations.`,
-    };
-
-    // simple simulated content
-    return `(${sectionId.toUpperCase()}) ${prompts[sectionId]}\n\nSample generated content for ${companyName || "this company"}.`;
-  }
-
-  async function aiFill(sectionId) {
-    const generated = await simulateAI(sectionId);
-    handleSectionChange(sectionId, generated);
-  }
-
-  function quickFillDemo() {
-    setCompanyName("Aurora Dynamics Pvt. Ltd.");
-    setSections((prev) => ({
-      ...prev,
-      intro: "Aurora Dynamics is an emerging tech company focused on sustainable mobility. This report summarizes company background and strategic direction.",
-      profile: "Founded in 2018 by Dr. A. Mehta and S. Rao. Vision: To enable clean transportation. Mission: Build affordable electric micro-mobility devices. Core values: Sustainability, Innovation, Customer-first.",
-      industry: "Operating in the EV micro-mobility market. Competitors include Lime, local dockless startups. Aurora's edge is modular battery swapping.",
-      products: "Electric scooters, modular batteries, fleet-management software. Services: Leasing, maintenance, and charging-as-a-service.",
-      org: "Leadership: CEO A. Mehta, CTO S. Rao. Departments: R&D, Operations, Sales, Finance, CSR. Workforce: ~120 employees.",
-      finance: "Revenue grew from $3.2M in 2021 to $6.3M in 2024. Profit margins improved due to scale.",
-      strategy: "Focus on B2B fleet partnerships, geographic expansion into Tier-2 cities, and subscription models.",
-      awards: "Won 'Green Mobility Startup of the Year' 2023; reached 100k rides milestone.",
-      csr: "Community charging stations; recycled-battery program; 20% employee volunteering day.",
-      challenges: "Supply chain pressures and regulatory hurdles; opportunity in emerging markets and micro-financing.",
-      conclusion: "Aurora shows strong growth potential; recommended investments in supply resilience and partnerships.",
-    }));
-  }
-
-  function updateFinancial(index, field, value) {
-    setFinancials((prev) => {
-      const copy = [...prev];
-      copy[index] = { ...copy[index], [field]: Number(value) };
-      return copy;
+  function generateMarkdown() {
+    let md = `# ${title}\n\n`;
+    md += `**Company:** ${companyName}  
+**Founded:** ${foundingYear}  
+**Founders:** ${founders}\n\n`;
+    sections.forEach(sec => {
+      md += `## ${sec.title}\n\n${sec.content || '*No content provided.*'}\n\n`;
     });
+    return md;
   }
 
-  async function exportPDF() {
-    // Lazy-load heavy libraries only when exporting to keep bundle light in dev
-    const html2canvas = (await import("html2canvas")).default;
-    const jsPDF = (await import("jspdf")).default;
-    const node = reportRef.current;
-    if (!node) return;
-    const canvas = await html2canvas(node, { scale: 2 });
-    const imgData = canvas.toDataURL("image/png");
-    const pdf = new jsPDF({ orientation: "portrait", unit: "pt", format: "a4" });
-    const imgProps = pdf.getImageProperties(imgData);
-    const pdfWidth = pdf.internal.pageSize.getWidth();
-    const pdfHeight = (imgProps.height * pdfWidth) / imgProps.width;
-    pdf.addImage(imgData, "PNG", 0, 0, pdfWidth, pdfHeight);
-    pdf.save(`${companyName || "company_report"}.pdf`);
-  }
-
-  function saveJSON() {
-    const payload = { companyName, sections, financials };
-    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+  function downloadMarkdown() {
+    const md = generateMarkdown();
+    const blob = new Blob([md], { type: 'text/markdown;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
+    const a = document.createElement('a');
     a.href = url;
-    a.download = `${(companyName || "report").replace(/\s+/g, "_")}_report.json`;
+    a.download = `${companyName.replace(/\s+/g, '_')}_report.md`;
+    document.body.appendChild(a);
     a.click();
+    a.remove();
     URL.revokeObjectURL(url);
   }
 
-  function loadJSON(e) {
-    const file = e.target.files[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = (ev) => {
-      try {
-        const data = JSON.parse(ev.target.result);
-        if (data.companyName) setCompanyName(data.companyName);
-        if (data.sections) setSections((prev) => ({ ...prev, ...data.sections }));
-        if (data.financials) setFinancials(data.financials);
-      } catch (err) {
-        alert("Invalid JSON file");
-      }
+  function autoFillTemplate() {
+    // Simple heuristic-based auto-fill using the provided company metadata
+    const sample = {
+      intro: `Overview of ${companyName}: ${companyName} is a forward-looking company founded in ${foundingYear} by ${founders}. Purpose of this report: to analyze business performance, strategy, and outlook.`,
+      company_profile: `**Name:** ${companyName}\n**Founding Year:** ${foundingYear}\n**Founders:** ${founders}\n\n**Vision:** To be a global leader in its field.\n**Mission:** Deliver exceptional value to customers through innovation and service.\n\n**Core values:** Integrity, Customer focus, Innovation, Sustainability.`,
+      industry_background: `Market overview: The industry is experiencing steady growth driven by digital adoption and customer demand for better experiences.\n\nCompetitors: Major players include Competitor A, Competitor B, Competitor C.\n\nPosition: ${companyName} is positioned as a mid-to-high tier innovator with strong niche offerings.`,
+      products_in_industry: `Product portfolio: Flagship product A, Service B, Platform C.\n\nServices: Consulting, SaaS, Managed services.\n\nInnovations: Investment in R&D, modular architecture, AI/automation integration.`,
+      org_structure: `Management team: CEO — Jane Doe; CTO — John Smith; CFO — Mary Roe.\n\nDepartments: Product, Engineering, Sales & Marketing, Finance, HR, Support.\n\nWorkforce strength: ~500 employees globally.`,
+      financial_performance: `Revenue and profit trends: Revenue has grown at ~12% CAGR over the last 3 years with improving margins.\n\nKey ratios: Gross margin ~45%, Net margin ~8%, Current ratio ~1.5.\n\nGrowth: Expansion into new markets and product launches supported growth.`,
+      business_strategy: `Marketing & sales: Account-based marketing, channel partnerships, content-driven inbound.\n\nExpansion: Enter new APAC markets, expand product lines, M&A-ready.\n\nCustomer engagement: Dedicated success teams, NPS program, community forums.`,
+      achievements: `Milestones: Reached $100M ARR, launched flagship platform, Series C funding.\n\nRecognitions: Industry awards for innovation and customer support.`,
+      csr: `Social initiatives: Education grants, community programs, pro-bono services.\n\nSustainability: Carbon reduction targets, green hosting choices, recycling programs.`,
+      challenges: `Current challenges: Talent competition, supply-chain constraints, regulatory compliance in new markets.\n\nOpportunities: AI-driven product enhancements, adjacent market expansion, strategic partnerships.`,
+      conclusion: `Summary: ${companyName} shows healthy growth with clear strategy and opportunities; suggested actions: focus on margin expansion, scale customer success, and invest in regulatory readiness.`
     };
-    reader.readAsText(file);
+
+    const copy = sections.map(s => ({ ...s, content: sample[s.key] || '' }));
+    setSections(copy);
+    setAutoFilled(true);
+    setShowPreview(true);
+  }
+
+  function clearAll() {
+    setSections(initialSections.map(s => ({ ...s, content: '' })));
+    setAutoFilled(false);
   }
 
   return (
-    <div className="min-h-screen bg-slate-50 p-6 font-sans">
-      <div className="max-w-6xl mx-auto grid lg:grid-cols-3 gap-6">
-        {/* Left: Controls */}
-        <div className="col-span-1 bg-white p-4 rounded-2xl shadow">
-          <h2 className="text-xl font-semibold mb-3">Company Report Builder</h2>
-
-          <label className="block text-sm font-medium">Company name</label>
-          <input value={companyName} onChange={(e) => setCompanyName(e.target.value)} className="w-full mt-1 p-2 border rounded" placeholder="Enter company name" />
-
-          <label className="block text-sm font-medium mt-3">Logo</label>
-          <input type="file" accept="image/*" onChange={handleLogoUpload} className="mt-1" />
-
-          <div className="mt-4 flex gap-2">
-            <button onClick={quickFillDemo} className="px-3 py-2 rounded bg-indigo-600 text-white">Quick-fill demo</button>
-            <button onClick={saveJSON} className="px-3 py-2 rounded border">Save JSON</button>
-            <label className="px-3 py-2 rounded border cursor-pointer">
-              Load
-              <input type="file" accept="application/json" onChange={loadJSON} className="hidden" />
-            </label>
+    <div className="min-h-screen bg-gray-50 p-6">
+      <div className="max-w-6xl mx-auto">
+        <header className="mb-6 flex items-center justify-between">
+          <h1 className="text-2xl font-bold">ChatPrep — Company Report Builder</h1>
+          <div className="space-x-2">
+            <button
+              onClick={autoFillTemplate}
+              className="px-3 py-2 bg-blue-600 text-white rounded shadow-sm hover:opacity-95"
+            >
+              Auto-fill Example
+            </button>
+            <button
+              onClick={clearAll}
+              className="px-3 py-2 bg-gray-200 rounded"
+            >
+              Clear
+            </button>
           </div>
+        </header>
 
-          <div className="mt-4">
-            <h3 className="font-medium">Financials</h3>
-            <div className="space-y-2 mt-2">
-              {financials.map((f, i) => (
-                <div key={f.year} className="grid grid-cols-3 gap-2 items-center">
-                  <div>{f.year}</div>
-                  <input type="number" value={f.revenue} onChange={(e) => updateFinancial(i, "revenue", e.target.value)} className="p-1 border rounded" />
-                  <input type="number" value={f.profit} onChange={(e) => updateFinancial(i, "profit", e.target.value)} className="p-1 border rounded" />
-                </div>
-              ))}
-            </div>
-          </div>
+        <section className="mb-6 grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div className="col-span-2 p-4 bg-white rounded shadow">
+            <label className="block text-sm text-gray-600">Report Title</label>
+            <input value={title} onChange={e => setTitle(e.target.value)} className="w-full p-2 rounded border mt-1" />
 
-          <div className="mt-4 flex gap-2">
-            <button onClick={exportPDF} className="px-3 py-2 rounded bg-emerald-600 text-white">Export PDF</button>
-            <button onClick={() => window.print()} className="px-3 py-2 rounded border">Print</button>
-          </div>
-
-          <p className="mt-4 text-sm text-slate-500">Tip: Use the AI-fill button on any section to auto-generate starter text (simulated).</p>
-        </div>
-
-        {/* Right: Editor & Preview */}
-        <div className="lg:col-span-2 space-y-4">
-          <div className="bg-white p-4 rounded-2xl shadow">
-            <h3 className="text-lg font-semibold">Editor</h3>
-            <div className="mt-3 grid gap-4">
-              {templateSections.map((sec) => (
-                <div key={sec.id} className="border rounded p-3">
-                  <div className="flex justify-between items-center">
-                    <strong>{sec.title}</strong>
-                    <div className="flex gap-2">
-                      <button onClick={() => aiFill(sec.id)} className="text-sm px-2 py-1 border rounded">AI-fill</button>
-                      <button onClick={() => handleSectionChange(sec.id, "")} className="text-sm px-2 py-1 border rounded">Clear</button>
-                    </div>
-                  </div>
-                  <textarea value={sections[sec.id]} onChange={(e) => handleSectionChange(sec.id, e.target.value)} rows={4} className="w-full mt-2 p-2 border rounded" />
-                </div>
-              ))}
-            </div>
-          </div>
-
-          <div className="bg-white p-4 rounded-2xl shadow" ref={reportRef}>
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-4">
-                {logo ? <img src={logo} alt="logo" className="h-12 w-12 object-cover rounded" /> : <div className="h-12 w-12 rounded bg-slate-200 flex items-center justify-center">Logo</div>}
-                <div>
-                  <h1 className="text-2xl font-bold">{companyName || "Company Name"}</h1>
-                  <p className="text-sm text-slate-500">Automatic Company Report</p>
-                </div>
+            <div className="mt-4 grid grid-cols-1 md:grid-cols-3 gap-3">
+              <div>
+                <label className="block text-sm text-gray-600">Company Name</label>
+                <input value={companyName} onChange={e => setCompanyName(e.target.value)} className="w-full p-2 rounded border mt-1" />
               </div>
-              <div className="text-sm text-slate-400">Generated: {new Date().toLocaleDateString()}</div>
+              <div>
+                <label className="block text-sm text-gray-600">Founding Year</label>
+                <input value={foundingYear} onChange={e => setFoundingYear(e.target.value)} className="w-full p-2 rounded border mt-1" />
+              </div>
+              <div>
+                <label className="block text-sm text-gray-600">Founder(s)</label>
+                <input value={founders} onChange={e => setFounders(e.target.value)} className="w-full p-2 rounded border mt-1" />
+              </div>
             </div>
 
-            <hr className="my-4" />
+            <div className="mt-4 flex gap-2">
+              <button onClick={() => setShowPreview(prev => !prev)} className="px-3 py-2 rounded border">{showPreview ? 'Hide' : 'Show'} Preview</button>
+              <button onClick={downloadMarkdown} className="px-3 py-2 rounded bg-green-600 text-white">Download .md</button>
+              <button onClick={() => window.print()} className="px-3 py-2 rounded bg-indigo-600 text-white">Print / Save as PDF</button>
+            </div>
+          </div>
 
-            {templateSections.map((sec) => (
-              <section key={sec.id} className="mb-4">
-                <h2 className="text-lg font-semibold">{sec.title}</h2>
-                <p className="whitespace-pre-line mt-2 text-slate-700">{sections[sec.id] || <em className="text-slate-400">(No content yet)</em>}</p>
+          <aside className="p-4 bg-white rounded shadow">
+            <h3 className="font-semibold">Quick Tips</h3>
+            <ul className="mt-2 text-sm space-y-2 list-disc list-inside text-gray-700">
+              <li>Use <strong>Auto-fill Example</strong> to see a starting point.</li>
+              <li>Customize each section with specifics for your company.</li>
+              <li>Download .md for easy sharing or push to a repo for Vercel deployment.</li>
+            </ul>
+          </aside>
+        </section>
+
+        <main className="grid md:grid-cols-3 gap-6">
+          <div className="md:col-span-2 space-y-4">
+            {sections.map((sec, idx) => (
+              <section key={sec.key} className="bg-white rounded shadow p-4">
+                <div className="flex items-center justify-between">
+                  <h2 className="text-lg font-semibold">{sec.title}</h2>
+                  <span className="text-sm text-gray-500">{sec.key}</span>
+                </div>
+                <textarea
+                  placeholder={`Write ${sec.title} here...`}
+                  value={sec.content}
+                  onChange={e => updateSection(idx, e.target.value)}
+                  rows={6}
+                  className="w-full mt-3 p-2 rounded border"
+                />
               </section>
             ))}
+          </div>
 
-            <div className="mt-6">
-              <h3 className="font-semibold">Financial snapshot</h3>
-              <div style={{ height: 220 }} className="mt-2">
-                <ResponsiveContainer width="100%" height={220}>
-                  <LineChart data={financials}>
-                    <XAxis dataKey="year" />
-                    <YAxis />
-                    <Tooltip />
-                    <Line type="monotone" dataKey="revenue" stroke="#8884d8" strokeWidth={2} />
-                    <Line type="monotone" dataKey="profit" stroke="#82ca9d" strokeWidth={2} />
-                  </LineChart>
-                </ResponsiveContainer>
-              </div>
+          <div className="space-y-4">
+            <div className="bg-white rounded shadow p-4">
+              <h3 className="font-semibold">Live Preview (Markdown)</h3>
+              {showPreview ? (
+                <pre className="mt-3 p-3 bg-gray-50 rounded max-h-96 overflow-auto text-sm whitespace-pre-wrap">{generateMarkdown()}</pre>
+              ) : (
+                <div className="mt-3 text-sm text-gray-500">Preview hidden</div>
+              )}
             </div>
 
-            <div className="mt-6 text-xs text-slate-500">Report generated by Company Report Builder • Template: 11-section business report</div>
-          </div>
-        </div>
-      </div>
+            <div className="bg-white rounded shadow p-4">
+              <h3 className="font-semibold">Export & Share</h3>
+              <ol className="mt-2 text-sm list-decimal list-inside space-y-2">
+                <li>Download the Markdown file and review in any editor.</li>
+                <li>Use Print → Save as PDF for a quick printable deliverable.</li>
+                <li>Commit the .md to a GitHub repo and deploy on Vercel for a public report page.</li>
+              </ol>
+            </div>
 
-      <footer className="max-w-6xl mx-auto mt-6 text-center text-sm text-slate-500">Built with ❤️ — edit the code to connect to real AI services or backend storage.</footer>
+            <div className="bg-white rounded shadow p-4">
+              <h3 className="font-semibold">Vercel Deployment Helper</h3>
+              <p className="mt-2 text-sm text-gray-700">To deploy this app on Vercel as a Next.js site, create a page that imports this component, push to GitHub, and connect the repo to Vercel. For a static single page, ensure the page is exported as a static route (getStaticProps if necessary).</p>
+            </div>
+          </div>
+        </main>
+
+        <footer className="mt-8 text-center text-sm text-gray-500">Built with ♥ for quick company report preparation • Drop into any Next.js + Tailwind project and deploy to Vercel</footer>
+      </div>
     </div>
   );
 }
